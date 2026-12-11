@@ -1,6 +1,6 @@
 ﻿using Avalonia.Media;
 
-namespace OOP6.Models.Shapes;
+namespace OOP7.Models.Shapes;
 
 public class EllipseShape(int x, int y, int width = 60, int height = 40, IBrush? fillColor = null, IBrush? borderColor = null) : Shape(x, y, width, height, fillColor, borderColor)
 {

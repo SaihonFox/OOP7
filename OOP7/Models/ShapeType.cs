@@ -1,4 +1,4 @@
-﻿namespace OOP6.Models;
+﻿namespace OOP7.Models;
 
 public enum ShapeType
 {

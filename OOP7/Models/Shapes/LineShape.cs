@@ -3,7 +3,7 @@ using Avalonia.Media;
 
 using System;
 
-namespace OOP6.Models.Shapes;
+namespace OOP7.Models.Shapes;
 
 public class LineShape(int x, int y, int width = 60, IBrush? borderColor = null) : Shape(x, y, width, 1, borderColor: borderColor)
 {

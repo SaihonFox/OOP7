@@ -2,10 +2,11 @@
 using Avalonia.Media;
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
-namespace OOP6.Models;
+namespace OOP7.Models;
 
 public abstract class Shape(int x, int y, int width = 40, int height = 40, IBrush? fillColor = null, IBrush? borderColor = null) : ISaveLoad
 {
@@ -15,6 +16,9 @@ public abstract class Shape(int x, int y, int width = 40, int height = 40, IBrus
 	public const int MaxHeight = 2000;
 
 	public abstract ShapeType Type { get; }
+	public string TextType => Type.ToString();
+
+	public virtual IReadOnlyList<Shape> Children => [];
 
 	public int X { get; set; } = x;
 	public int Y { get; set; } = y;
@@ -23,6 +27,10 @@ public abstract class Shape(int x, int y, int width = 40, int height = 40, IBrus
 	public int Width { get; set; } = width;
 
 	public bool IsSelected { get; set; }
+
+	public event Action<Action<Shape>>? Moving;
+
+	public void NotifyFollowers(Action<Shape> move) => Moving?.Invoke(move);
 
 	public IBrush FillColor { get; set; } = fillColor ?? Brushes.MediumAquamarine;
 	public IBrush BorderColor { get; set; } = borderColor ?? Brushes.Blue;

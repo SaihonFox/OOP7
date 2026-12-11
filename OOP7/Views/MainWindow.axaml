@@ -1,18 +1,18 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:OOP6.ViewModels"
-        xmlns:view="using:OOP6.Views"
-        xmlns:model="using:OOP6.Models"
+        xmlns:vm="using:OOP7.ViewModels"
+        xmlns:view="using:OOP7.Views"
+        xmlns:model="using:OOP7.Models"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="650"
         MinWidth="600" MinHeight="600"
         WindowStartupLocation="CenterScreen"
-        x:Class="OOP6.Views.MainWindow"
+        x:Class="OOP7.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         KeyDown="Window_KeyDown"
         Icon="/Assets/avalonia-logo.ico"
-        Title="OOP6">
+        Title="OOP7">
 
     <Design.DataContext>
         <vm:MainViewModel />
@@ -62,6 +62,10 @@
                     <RadioButton Content="Отрезок" GroupName="ChooseShape"
                                  IsChecked="{CompiledBinding IsLine, Mode=OneWay}"
                                  Command="{CompiledBinding ChooseToolCommand}" CommandParameter="line" />
+                    <RadioButton Content="Связь" GroupName="ChooseShape"
+                                 IsChecked="{CompiledBinding IsArrow, Mode=OneWay}"
+                                 Command="{CompiledBinding ChooseToolCommand}" CommandParameter="arrow"
+                                 ToolTip.Tip="Сначала выберите источник, затем цель." />
 
                     <Separator HorizontalAlignment="Stretch" Margin="0,5" />
 
@@ -89,7 +93,7 @@
         </Border>
 
         <Border Grid.Column="2" Background="#F5F5F5" CornerRadius="12" Padding="4" MaxWidth="250">
-            <Grid RowDefinitions="auto,auto,auto,*,auto,*">
+            <Grid RowDefinitions="auto,auto,auto,*,auto,auto">
                 <Grid Grid.Row="0" ColumnDefinitions="*,*" Margin="0,0,0,0">
                     <Button Grid.Column="0" Content="Выбрать все" Command="{CompiledBinding SelectAllCommand}" />
                     <Button Grid.Column="1" Content="Убрать все" Command="{CompiledBinding ClearCanvasCommand}" />
@@ -97,6 +101,14 @@
                 <Separator Grid.Row="1" CornerRadius="100" HorizontalAlignment="Stretch" Margin="0,5" />
                 <TextBlock Grid.Row="2" Text="{CompiledBinding SelectedItemsText}" FontSize="14"
                            HorizontalAlignment="Center" />
+
+                <TreeView Name="ShapeTree" Grid.Row="3" SelectionMode="Multiple">
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate x:DataType="model:Shape" ItemsSource="{CompiledBinding Children}">
+                            <TextBlock Text="{CompiledBinding TextType}" />
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
 
                 <Separator Grid.Row="4" CornerRadius="100" HorizontalAlignment="Stretch" />
 
@@ -106,8 +118,7 @@
                     <ColorPicker Name="SelectedColorPickerFill" HorizontalAlignment="Stretch" />
                     <TextBlock Text="Бордер" />
                     <ColorPicker Name="SelectedColorPickerBorder" HorizontalAlignment="Stretch" />
-                    <Button Content="Применить" Command="{CompiledBinding ChangeColorSelectedCommand}"
-                            HorizontalAlignment="Center">
+                    <Button Content="Применить" Command="{CompiledBinding ChangeColorSelectedCommand}" HorizontalAlignment="Center" Margin="0,0,0,10">
                         <Button.CommandParameter>
                             <MultiBinding StringFormat="{}{0};{1}">
                                 <Binding ElementName="SelectedColorPickerFill" Path="Color" />
@@ -119,5 +130,4 @@
             </Grid>
         </Border>
     </Grid>
-
 </Window>

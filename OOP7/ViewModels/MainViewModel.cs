@@ -6,16 +6,17 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using OOP6.Models;
-using OOP6.Models.Shapes;
-using OOP6.Views;
+using OOP7.Models;
+using OOP7.Models.Shapes;
+using OOP7.Views;
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
-namespace OOP6.ViewModels;
+namespace OOP7.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
@@ -25,12 +26,10 @@ public partial class MainViewModel : ViewModelBase
 	MainWindow View = default!;
 
 	public IReadOnlyList<Shape> Items => _storage.Items;
+	public IReadOnlyList<ShapeArrow> Arrows => _storage.Arrows;
 	public IReadOnlyList<Shape> SelectedItems => _storage.SelectedItems;
-	public int ItemsCount => Items.Count;
-	public int SelectedItemsCount => _storage.SelectedCount;
-
-	public string SelectedItemsText => $"{SelectedItemsCount}/{ItemsCount}";
-	private Shape? SelectedItem => SelectedItemsCount == 1 ? SelectedItems[0] : null;
+	public string SelectedItemsText => $"{SelectedItems.Count}/{Items.Count}";
+	private Shape? SelectedItem => SelectedItems is [var shape] ? shape : null;
 
 	public string SelectedItemPos => SelectedItem switch
 	{
@@ -50,43 +49,46 @@ public partial class MainViewModel : ViewModelBase
 	{
 		_storage.ListChanged += () =>
 		{
+			_arrowSource = null;
 			Update();
 		};
 	}
 
 	public void SetView(MainWindow view) => View = view;
-	
-	[RelayCommand]
-	void ClearCanvas()
+
+	public void SelectFromTree(IEnumerable<Shape> selected, Shape? added)
 	{
-		_storage.Clear();
+		// В режиме стрелки новый узел задаёт её конец. В обычном режиме переносим всё выделение.
+		if (IsArrow && added != null)
+		{
+			PickArrowEndpoint(added);
+			return;
+		}
+
+		_storage.Select(selected);
 		Update();
 	}
+
+	[RelayCommand]
+	void ClearCanvas() => _storage.Clear();
 
 	[RelayCommand]
 	void SelectAll()
 	{
-		foreach (var item in _storage.Items)
-			item.IsSelected = true;
-		Update();
-	}
-
-	[RelayCommand]
-	void ToggleSelection(Shape shape)
-	{
-		shape.IsSelected = !shape.IsSelected;
+		_storage.Select(Items);
 		Update();
 	}
 
 	[RelayCommand]
 	void GroupSelected()
 	{
-		List<Shape> selected = [..SelectedItems];
+		var selected = _storage.SelectedRoots;
 		if (selected.Count < 2)
 			return;
 
 		List<Shape> shapes = [..Items];
-		shapes.RemoveAll(shape => shape.IsSelected);
+		shapes.RemoveAll(shape => selected.Contains(shape));
+		_storage.UnselectAll();
 		shapes.Add(new GroupShape(selected) { IsSelected = true });
 		_storage.ReplaceAll(shapes);
 	}
@@ -95,10 +97,12 @@ public partial class MainViewModel : ViewModelBase
 	void UngroupSelected()
 	{
 		List<Shape> shapes = [..Items];
-		bool changed = false;
+		var selected = _storage.SelectedRoots;
+		// Запоминаем детей каждой распущенной группы для переноса её стрелок.
+		Dictionary<Shape, IReadOnlyList<Shape>> dissolved = [];
 		for (int i = shapes.Count - 1; i >= 0; i--)
 		{
-			if (shapes[i] is not GroupShape group)
+			if (shapes[i] is not GroupShape group || !selected.Contains(group))
 				continue;
 
 			foreach (var shape in group.Children)
@@ -106,11 +110,11 @@ public partial class MainViewModel : ViewModelBase
 
 			shapes.RemoveAt(i);
 			shapes.InsertRange(i, group.Children);
-			changed = true;
+			dissolved.Add(group, group.Children);
 		}
 
-		if (changed)
-			_storage.ReplaceAll(shapes);
+		if (dissolved.Count > 0)
+			_storage.ReplaceAll(shapes, dissolved);
 	}
 
 
@@ -158,11 +162,7 @@ public partial class MainViewModel : ViewModelBase
 
 	void Update()
 	{
-		OnPropertyChanged(nameof(Items));
-		OnPropertyChanged(nameof(SelectedItems));
-		OnPropertyChanged(nameof(ItemsCount));
-		OnPropertyChanged(nameof(SelectedItemsCount));
-		
+		// Обновляем привязанные подписи. Холст и дерево получают изменение через CanvasUpdate ниже.
 		OnPropertyChanged(nameof(SelectedItemsText));
 		OnPropertyChanged(nameof(SelectedItemPos));
 		OnPropertyChanged(nameof(SelectedItemSize));
@@ -202,20 +202,48 @@ public partial class MainViewModel : ViewModelBase
 		var colors = color.Split(";");
 		var fill = SolidColorBrush.Parse(colors[0]);
 		var border = SolidColorBrush.Parse(colors[1]);
-		foreach (var shape in _storage.SelectedItems)
+		foreach (var shape in SelectedItems)
 			shape.SetColors(fill, border);
 		Update();
 	}
 
 	Point? _pointer;
+	Shape? _arrowSource;
+
+	private void PickArrowEndpoint(Shape? shape)
+	{
+		// Повторный выбор источника оставляет выбор цели открытым.
+		if (shape != null && shape == _arrowSource)
+			return;
+
+		// Первый объект становится источником. Клик по пустому месту сбрасывает источник.
+		if (shape == null || _arrowSource == null)
+			_arrowSource = shape;
+		else
+		{
+			_storage.AddArrow(_arrowSource, shape);
+			_arrowSource = null;
+		}
+
+		// Один вызов Select обновляет выделение для обоих этапов создания связи и для отмены.
+		_storage.Select(shape == null ? [] : [shape]);
+		Update();
+	}
+
 	public void PointerPress(Point point, bool ctrlPress = false)
 	{
+		if (IsArrow)
+		{
+			PickArrowEndpoint(_storage.HitTest(point));
+			return;
+		}
+
 		_pointer = point;
 		if(ActiveChoose != EChoose.Choose)
 		{
 			_storage.UnselectAll();
+			// AddShape добавляет объект в хранилище, а ListChanged вызывает Update.
 			AddShape(point);
-			Update();
 			return;
 		}
 
@@ -234,9 +262,9 @@ public partial class MainViewModel : ViewModelBase
 
 		int dx = (int)(point.X - _pointer.Value.X);
 		int dy = (int)(point.Y - _pointer.Value.Y);
-		_storage.MoveSelected(dx, dy, _canvasSize);
+		// Запоминаем текущую точку и передаём сдвиг в тот же метод, что и при нажатии стрелки.
 		_pointer = point;
-		Update();
+		MoveSelected(dx, dy);
 	}
 
 	public void PointerRelease()
@@ -259,55 +287,33 @@ public partial class MainViewModel : ViewModelBase
 			_ => throw new NotImplementedException(),
 		};
 		_storage.Add(shape);
-		Update();
 	}
 
 	public void HandleKey(Key key, bool shift)
 	{
-
-		if(shift)
+		if (key == Key.Delete)
 		{
-			switch(key)
-			{
-				case Key.Right:
-					ResizeSelected(5, 0);
-					return;
-				case Key.Left:
-					ResizeSelected(-5, 0);
-					return;
-				case Key.Down:
-					ResizeSelected(0, 5);
-					return;
-				case Key.Up:
-					ResizeSelected(0, -5);
-					return;
-			}
+			_storage.RemoveSelected();
+			return;
 		}
 
-		int dx = 0, dy = 0;
-		switch(key)
+		(int dx, int dy) = key switch
 		{
-			case Key.Right:
-				dx = 5;
-				break;
-			case Key.Left:
-				dx = -5;
-				break;
-			case Key.Up:
-				dy = -5;
-				break;
-			case Key.Down:
-				dy = 5;
-				break;
-			case Key.Delete:
-				_storage.RemoveSelected();
-				break;
-		}
-		MoveSelected(dx, dy);
-		Update();
+			Key.Right => (5, 0),
+			Key.Left => (-5, 0),
+			Key.Up => (0, -5),
+			Key.Down => (0, 5),
+			_ => (0, 0)
+		};
+
+		if (dx == 0 && dy == 0)
+			return;
+
+		if (shift)
+			ResizeSelected(dx, dy);
+		else
+			MoveSelected(dx, dy);
 	}
-
-
 
 	public event EventHandler? CanvasUpdate;
 
@@ -320,7 +326,7 @@ public partial class MainViewModel : ViewModelBase
 		Choose,
 		Circle, Ellipse,
 		Square, Rectangle,
-		Line
+		Line, Arrow
 	}
 
 	public bool IsChoose => ActiveChoose == EChoose.Choose;
@@ -329,11 +335,16 @@ public partial class MainViewModel : ViewModelBase
 	public bool IsSquare => ActiveChoose == EChoose.Square;
 	public bool IsRectangle => ActiveChoose == EChoose.Rectangle;
 	public bool IsLine => ActiveChoose == EChoose.Line;
+	public bool IsArrow => ActiveChoose == EChoose.Arrow;
 
 	[RelayCommand]
 	private void ChooseTool(string toolName)
 	{
 		if (Enum.TryParse<EChoose>(toolName, true, out var tool))
+		{
+			_arrowSource = null;
+			_pointer = null;
 			ActiveChoose = tool;
+		}
 	}
 }

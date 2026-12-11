@@ -3,11 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
-using OOP6.ViewModels;
+using OOP7.ViewModels;
 
 using System;
 
-namespace OOP6.Views;
+namespace OOP7.Views;
 
 public class MyCanvas : Control
 {
@@ -32,6 +32,10 @@ public class MyCanvas : Control
 
 		foreach(var shape in viewModel?.Items ?? [])
 			shape.Draw(context);
+
+		// Помечаем центр цели каждой связи красным кружком поверх фигур.
+		foreach (var arrow in viewModel?.Arrows ?? [])
+			arrow.Draw(context);
 	}
 
 	protected override void OnPointerPressed(PointerPressedEventArgs e)

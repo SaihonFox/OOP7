@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace OOP6.Views;
+namespace OOP7.Views;
 
 public partial class TestWindow : Window
 {

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace OOP6.Models.Shapes;
+namespace OOP7.Models.Shapes;
 
 public class GroupShape : Shape
 {
@@ -19,7 +19,7 @@ public class GroupShape : Shape
 			shape.IsSelected = false;
 	}
 
-	public IReadOnlyList<Shape> Children => _children;
+	public override IReadOnlyList<Shape> Children => _children;
 	public override ShapeType Type => ShapeType.Group;
 
 	public override Rect Bounds
