@@ -73,13 +73,11 @@ public class ShapeStorage
 		{
 			hasLinks = true;
 
-			// Если цель внутри группы, перемещаем всю внешнюю группу.
 			foreach (var root in _items)
 			{
 				if (!GetShapeAndChildren(root).Contains(target))
 					continue;
 
-				// При цикле фигура уже есть в списке и второй раз не добавится.
 				if (!moving.Contains(root))
 					moving.Add(root);
 				return;
