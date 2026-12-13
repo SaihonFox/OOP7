@@ -33,7 +33,6 @@ public class MyCanvas : Control
 		foreach(var shape in viewModel?.Items ?? [])
 			shape.Draw(context);
 
-		// Помечаем центр цели каждой связи красным кружком поверх фигур.
 		foreach (var arrow in viewModel?.Arrows ?? [])
 			arrow.Draw(context);
 	}

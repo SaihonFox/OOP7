@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-	<RootNamespace>OOP6</RootNamespace>
+	<RootNamespace>OOP7</RootNamespace>
 	<OutputType>WinExe</OutputType>
 	<TargetFramework>net11.0</TargetFramework>
 	<Nullable>enable</Nullable>

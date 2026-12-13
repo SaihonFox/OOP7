@@ -30,7 +30,7 @@ public abstract class Shape(int x, int y, int width = 40, int height = 40, IBrus
 
 	public event Action<Action<Shape>>? Moving;
 
-	public void NotifyFollowers(Action<Shape> move) => Moving?.Invoke(move);
+	public void NotifyMoving(Action<Shape> move) => Moving?.Invoke(move);
 
 	public IBrush FillColor { get; set; } = fillColor ?? Brushes.MediumAquamarine;
 	public IBrush BorderColor { get; set; } = borderColor ?? Brushes.Blue;

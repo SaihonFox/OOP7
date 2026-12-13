@@ -10,9 +10,7 @@ public abstract class ShapeFactory
 	public Shape Load(string line, TextReader reader)
 	{
 		bool isGroup = line.StartsWith("Group ", StringComparison.OrdinalIgnoreCase);
-		var parts = isGroup
-			? line.Split(' ', 2)
-			: line.Split('|', 2);
+		var parts = line.Split(isGroup ? ' ' : '|', 2);
 		if (parts.Length != 2 || (!isGroup && parts[0].Equals("Group", StringComparison.OrdinalIgnoreCase)))
 			throw new FormatException();
 

@@ -2,7 +2,7 @@ using Avalonia.Media;
 
 using System;
 
-namespace OOP7.Models;
+namespace OOP7.Models.Shapes;
 
 public class ShapeArrow(Shape source, Shape target)
 {

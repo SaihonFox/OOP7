@@ -56,15 +56,9 @@ public partial class MainViewModel : ViewModelBase
 
 	public void SetView(MainWindow view) => View = view;
 
-	public void SelectFromTree(IEnumerable<Shape> selected, Shape? added)
+	public void SelectFromTree(IEnumerable<Shape> selected)
 	{
-		// В режиме стрелки новый узел задаёт её конец. В обычном режиме переносим всё выделение.
-		if (IsArrow && added != null)
-		{
-			PickArrowEndpoint(added);
-			return;
-		}
-
+		_arrowSource = null;
 		_storage.Select(selected);
 		Update();
 	}
@@ -96,21 +90,23 @@ public partial class MainViewModel : ViewModelBase
 	[RelayCommand]
 	void UngroupSelected()
 	{
-		List<Shape> shapes = [..Items];
 		var selected = _storage.SelectedRoots;
-		// Запоминаем детей каждой распущенной группы для переноса её стрелок.
+		List<Shape> shapes = [];
 		Dictionary<Shape, IReadOnlyList<Shape>> dissolved = [];
-		for (int i = shapes.Count - 1; i >= 0; i--)
+
+		foreach (var shape in Items)
 		{
-			if (shapes[i] is not GroupShape group || !selected.Contains(group))
-				continue;
-
-			foreach (var shape in group.Children)
-				shape.IsSelected = true;
-
-			shapes.RemoveAt(i);
-			shapes.InsertRange(i, group.Children);
-			dissolved.Add(group, group.Children);
+			if (shape is GroupShape group && selected.Contains(group))
+			{
+				dissolved.Add(group, group.Children);
+				foreach (var child in group.Children)
+				{
+					child.IsSelected = true;
+					shapes.Add(child);
+				}
+			}
+			else
+				shapes.Add(shape);
 		}
 
 		if (dissolved.Count > 0)
@@ -162,7 +158,6 @@ public partial class MainViewModel : ViewModelBase
 
 	void Update()
 	{
-		// Обновляем привязанные подписи. Холст и дерево получают изменение через CanvasUpdate ниже.
 		OnPropertyChanged(nameof(SelectedItemsText));
 		OnPropertyChanged(nameof(SelectedItemPos));
 		OnPropertyChanged(nameof(SelectedItemSize));
@@ -210,48 +205,39 @@ public partial class MainViewModel : ViewModelBase
 	Point? _pointer;
 	Shape? _arrowSource;
 
-	private void PickArrowEndpoint(Shape? shape)
-	{
-		// Повторный выбор источника оставляет выбор цели открытым.
-		if (shape != null && shape == _arrowSource)
-			return;
-
-		// Первый объект становится источником. Клик по пустому месту сбрасывает источник.
-		if (shape == null || _arrowSource == null)
-			_arrowSource = shape;
-		else
-		{
-			_storage.AddArrow(_arrowSource, shape);
-			_arrowSource = null;
-		}
-
-		// Один вызов Select обновляет выделение для обоих этапов создания связи и для отмены.
-		_storage.Select(shape == null ? [] : [shape]);
-		Update();
-	}
-
 	public void PointerPress(Point point, bool ctrlPress = false)
 	{
-		if (IsArrow)
+		if (!IsChoose && !IsArrow)
 		{
-			PickArrowEndpoint(_storage.HitTest(point));
-			return;
-		}
-
-		_pointer = point;
-		if(ActiveChoose != EChoose.Choose)
-		{
+			_pointer = point;
 			_storage.UnselectAll();
-			// AddShape добавляет объект в хранилище, а ListChanged вызывает Update.
 			AddShape(point);
 			return;
 		}
 
-		Shape? shapeHit = _storage.HitTest(point);
-		if (!ctrlPress)
+		Shape? clickedShape = _storage.HitTest(point);
+
+		if (IsArrow)
+		{
+			if (clickedShape != null && clickedShape == _arrowSource)
+				return;
+
+			if (_arrowSource != null && clickedShape != null)
+			{
+				_storage.AddArrow(_arrowSource, clickedShape);
+				_arrowSource = null;
+			}
+			else
+				_arrowSource = clickedShape;
+		}
+		else
+			_pointer = point;
+
+		bool multiple = ctrlPress && !IsArrow;
+		if (!multiple)
 			_storage.UnselectAll();
 
-		shapeHit?.IsSelected = ctrlPress ? !shapeHit.IsSelected : true;
+		clickedShape?.IsSelected = multiple ? !clickedShape.IsSelected : true;
 		Update();
 	}
 
@@ -262,7 +248,6 @@ public partial class MainViewModel : ViewModelBase
 
 		int dx = (int)(point.X - _pointer.Value.X);
 		int dy = (int)(point.Y - _pointer.Value.Y);
-		// Запоминаем текущую точку и передаём сдвиг в тот же метод, что и при нажатии стрелки.
 		_pointer = point;
 		MoveSelected(dx, dy);
 	}
