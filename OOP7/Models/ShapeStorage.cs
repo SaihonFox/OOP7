@@ -111,10 +111,10 @@ public class ShapeStorage
 			shape.ResizeBy(dWidth, dHeight, area);
 	}
 
-	public void ReplaceAll(IReadOnlyList<Shape> shapes, IReadOnlyDictionary<Shape, IReadOnlyList<Shape>>? dissolved = null)
+	public void ReplaceAll(IReadOnlyList<Shape> shapes, IReadOnlyDictionary<Shape, IReadOnlyList<Shape>>? ungroupedGroups = null)
 	{
-		if (dissolved != null)
-			ReconnectArrows(dissolved);
+		if (ungroupedGroups != null)
+			ReconnectArrows(ungroupedGroups);
 
 		if (shapes != _items)
 		{
@@ -149,18 +149,16 @@ public class ShapeStorage
 		_arrows.Remove(arrow);
 	}
 
-	private void ReconnectArrows(IReadOnlyDictionary<Shape, IReadOnlyList<Shape>> dissolved)
+	private void ReconnectArrows(IReadOnlyDictionary<Shape, IReadOnlyList<Shape>> ungroupedGroups)
 	{
-		// Для распущенной группы берём её непосредственных детей. Если распущены оба конца,
-		// создаём связи между каждой парой детей, сохраняя исходное направление.
 		foreach (var arrow in _arrows.ToArray())
 		{
-			if (!dissolved.ContainsKey(arrow.Source) && !dissolved.ContainsKey(arrow.Target))
+			if (!ungroupedGroups.ContainsKey(arrow.Source) && !ungroupedGroups.ContainsKey(arrow.Target))
 				continue;
 
 			RemoveArrow(arrow);
-			foreach (var source in dissolved.GetValueOrDefault(arrow.Source) ?? [arrow.Source])
-				foreach (var target in dissolved.GetValueOrDefault(arrow.Target) ?? [arrow.Target])
+			foreach (var source in ungroupedGroups.GetValueOrDefault(arrow.Source) ?? [arrow.Source])
+				foreach (var target in ungroupedGroups.GetValueOrDefault(arrow.Target) ?? [arrow.Target])
 					Connect(source, target);
 		}
 	}
@@ -194,35 +192,38 @@ public class ShapeStorage
 
 	public void Load(TextReader reader, ShapeFactory factory)
 	{
-		List<Shape> shapes = [];
-		// Сначала читаем только номера концов. Объекты и подписки создаются после чтения файла.
-		List<(int Source, int Target)> arrows = [];
-		var line = reader.ReadLine();
-		if (int.TryParse(line, out _))
-			line = reader.ReadLine();
-
-		while (line != null)
-		{
-			if (line.StartsWith("Arrow|", StringComparison.OrdinalIgnoreCase))
-			{
-				var ends = line[6..].Split(';');
-				if (ends.Length != 2 || !int.TryParse(ends[0], out int source) || !int.TryParse(ends[1], out int target))
-					throw new FormatException();
-				arrows.Add((source, target));
-			}
-			else if (!string.IsNullOrWhiteSpace(line))
-				shapes.Add(factory.Load(line, reader));
-
-			line = reader.ReadLine();
-		}
-
-		var nodes = shapes.SelectMany(GetShapeAndChildren).ToArray();
-		if (arrows.Any(arrow => (uint)arrow.Source >= (uint)nodes.Length ||
-			(uint)arrow.Target >= (uint)nodes.Length || arrow.Source == arrow.Target))
+		if (!int.TryParse(reader.ReadLine(), out int count) || count < 0)
 			throw new FormatException();
 
+		List<Shape> shapes = [];
+		while (shapes.Count < count)
+		{
+			var line = reader.ReadLine() ?? throw new FormatException();
+			if (!string.IsNullOrWhiteSpace(line))
+				shapes.Add(factory.Load(line, reader));
+		}
+
+		var allShapes = shapes.SelectMany(GetShapeAndChildren).ToArray();
+		List<(Shape Source, Shape Target)> arrows = [];
+
+		while (reader.ReadLine() is { } line)
+		{
+			if (string.IsNullOrWhiteSpace(line))
+				continue;
+
+			var parts = line.Split(';');
+			if (parts.Length != 2 || !line.StartsWith("Arrow|", StringComparison.OrdinalIgnoreCase))
+				throw new FormatException();
+
+			var source = allShapes.ElementAt(int.Parse(parts[0][6..]));
+			var target = allShapes.ElementAt(int.Parse(parts[1]));
+
+			arrows.Add((source, target));
+		}
+
 		foreach (var (source, target) in arrows)
-			Connect(nodes[source], nodes[target]);
+			Connect(source, target);
+
 		ReplaceAll(shapes);
 	}
 

@@ -92,13 +92,13 @@ public partial class MainViewModel : ViewModelBase
 	{
 		var selected = _storage.SelectedRoots;
 		List<Shape> shapes = [];
-		Dictionary<Shape, IReadOnlyList<Shape>> dissolved = [];
+		Dictionary<Shape, IReadOnlyList<Shape>> ungroupedGroups = [];
 
 		foreach (var shape in Items)
 		{
 			if (shape is GroupShape group && selected.Contains(group))
 			{
-				dissolved.Add(group, group.Children);
+				ungroupedGroups.Add(group, group.Children);
 				foreach (var child in group.Children)
 				{
 					child.IsSelected = true;
@@ -109,8 +109,8 @@ public partial class MainViewModel : ViewModelBase
 				shapes.Add(shape);
 		}
 
-		if (dissolved.Count > 0)
-			_storage.ReplaceAll(shapes, dissolved);
+		if (ungroupedGroups.Count > 0)
+			_storage.ReplaceAll(shapes, ungroupedGroups);
 	}
 
 
