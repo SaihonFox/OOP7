@@ -57,7 +57,8 @@ public class ShapeStorage
 	{
 		foreach (var shape in shapes)
 			_items.Remove(shape);
-		RemoveMissingArrows();
+
+		UpdateArrows();
 		ListChanged?.Invoke();
 	}
 
@@ -113,16 +114,13 @@ public class ShapeStorage
 
 	public void ReplaceAll(IReadOnlyList<Shape> shapes, IReadOnlyDictionary<Shape, IReadOnlyList<Shape>>? ungroupedGroups = null)
 	{
-		if (ungroupedGroups != null)
-			ReconnectArrows(ungroupedGroups);
-
 		if (shapes != _items)
 		{
 			_items.Clear();
 			_items.AddRange(shapes);
 		}
 
-		RemoveMissingArrows();
+		UpdateArrows(ungroupedGroups);
 		ListChanged?.Invoke();
 	}
 
@@ -149,26 +147,25 @@ public class ShapeStorage
 		_arrows.Remove(arrow);
 	}
 
-	private void ReconnectArrows(IReadOnlyDictionary<Shape, IReadOnlyList<Shape>> ungroupedGroups)
+	private void UpdateArrows(IReadOnlyDictionary<Shape, IReadOnlyList<Shape>>? ungroupedGroups = null)
 	{
 		foreach (var arrow in _arrows.ToArray())
 		{
-			if (!ungroupedGroups.ContainsKey(arrow.Source) && !ungroupedGroups.ContainsKey(arrow.Target))
+			if (AllShapes.Contains(arrow.Source) && AllShapes.Contains(arrow.Target))
 				continue;
 
 			RemoveArrow(arrow);
-			foreach (var source in ungroupedGroups.GetValueOrDefault(arrow.Source) ?? [arrow.Source])
-				foreach (var target in ungroupedGroups.GetValueOrDefault(arrow.Target) ?? [arrow.Target])
-					Connect(source, target);
-		}
-	}
+			if (ungroupedGroups == null)
+				continue;
 
-	private void RemoveMissingArrows()
-	{
-		var shapes = AllShapes.ToHashSet();
-		foreach (var arrow in _arrows.ToArray())
-			if (!shapes.Contains(arrow.Source) || !shapes.Contains(arrow.Target))
-				RemoveArrow(arrow);
+			var sources = ungroupedGroups.GetValueOrDefault(arrow.Source, [arrow.Source]);
+			var targets = ungroupedGroups.GetValueOrDefault(arrow.Target, [arrow.Target]);
+
+			foreach (var source in sources)
+				foreach (var target in targets)
+					if (AllShapes.Contains(source) && AllShapes.Contains(target))
+						Connect(source, target);
+		}
 	}
 
 	public async Task Save(TextWriter writer)
