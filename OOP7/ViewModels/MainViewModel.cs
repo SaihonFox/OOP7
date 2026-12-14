@@ -153,7 +153,7 @@ public partial class MainViewModel : ViewModelBase
 			using var sr = new StreamReader(await openFile[0].OpenReadAsync());
 			_storage.Load(sr, _shapeFactory);
 		}
-		catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or OverflowException) {}
+		catch {}
 	}
 
 	void Update()
