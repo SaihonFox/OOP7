@@ -123,11 +123,6 @@ public class ShapeStorage
 
 	public void AddArrow(Shape source, Shape target)
 	{
-		Connect(source, target);
-	}
-
-	private void Connect(Shape source, Shape target)
-	{
 		if (source == target || _arrows.Any(arrow => arrow.Source == source && arrow.Target == target))
 			return;
 
@@ -159,7 +154,7 @@ public class ShapeStorage
 			foreach (var source in sources)
 				foreach (var target in targets)
 					if (AllShapes.Contains(source) && AllShapes.Contains(target))
-						Connect(source, target);
+						AddArrow(source, target);
 		}
 	}
 
@@ -211,7 +206,7 @@ public class ShapeStorage
 		}
 
 		foreach (var (source, target) in arrows)
-			Connect(source, target);
+			AddArrow(source, target);
 
 		ReplaceAll(shapes);
 	}
