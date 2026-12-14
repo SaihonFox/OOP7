@@ -68,21 +68,27 @@ public class ShapeStorage
 		if (moving.Count == 0 || (dx == 0 && dy == 0))
 			return;
 
-		List<Shape> targets = [];
 		bool hasArrows = false;
+
+		void MoveShape(Shape target)
+		{
+			foreach (var root in _items)
+			{
+				if (!GetShapeAndChildren(root).Contains(target))
+					continue;
+
+				if (!moving.Contains(root))
+					moving.Add(root);
+				return;
+			}
+		}
 
 		for (int i = 0; i < moving.Count; i++)
 		{
-			targets.Clear();
 			foreach (var shape in GetShapeAndChildren(moving[i]))
-				Moving?.Invoke(shape, targets);
-
-			foreach (var target in targets)
 			{
 				hasArrows = true;
-				var root = _items.FirstOrDefault(item => GetShapeAndChildren(item).Contains(target));
-				if (root != null && !moving.Contains(root))
-					moving.Add(root);
+				shape.Moved(MoveShape);
 			}
 		}
 
@@ -109,7 +115,7 @@ public class ShapeStorage
 			shape.ResizeBy(dWidth, dHeight, area);
 	}
 
-	public void ReplaceAll(IReadOnlyList<Shape> shapes, IReadOnlyDictionary<Shape, IReadOnlyList<Shape>>? ungroupedGroups = null)
+	public void ReplaceAll(IReadOnlyList<Shape> shapes)
 	{
 		if (shapes != _items)
 		{
@@ -117,7 +123,7 @@ public class ShapeStorage
 			_items.AddRange(shapes);
 		}
 
-		UpdateArrows(ungroupedGroups);
+		UpdateArrows();
 		ListChanged?.Invoke();
 	}
 
@@ -128,33 +134,37 @@ public class ShapeStorage
 
 		var arrow = new ShapeArrow(source, target);
 		_arrows.Add(arrow);
-		Moving += arrow.Follow;
+		arrow.Subscribe();
 	}
 
 	private void RemoveArrow(ShapeArrow arrow)
 	{
-		Moving -= arrow.Follow;
+		arrow.Unsubscribe();
 		_arrows.Remove(arrow);
 	}
 
-	private void UpdateArrows(IReadOnlyDictionary<Shape, IReadOnlyList<Shape>>? ungroupedGroups = null)
+	private void UpdateArrows()
 	{
 		foreach (var arrow in _arrows.ToArray())
 		{
-			if (AllShapes.Contains(arrow.Source) && AllShapes.Contains(arrow.Target))
+			bool sourceExists = AllShapes.Contains(arrow.Source);
+			bool targetExists = AllShapes.Contains(arrow.Target);
+			if (sourceExists && targetExists)
 				continue;
 
 			RemoveArrow(arrow);
-			if (ungroupedGroups == null)
-				continue;
 
-			var sources = ungroupedGroups.GetValueOrDefault(arrow.Source, [arrow.Source]);
-			var targets = ungroupedGroups.GetValueOrDefault(arrow.Target, [arrow.Target]);
+			var sources = sourceExists ? [arrow.Source] : arrow.Source.Children;
+			var targets = targetExists ? [arrow.Target] : arrow.Target.Children;
 
 			foreach (var source in sources)
+			{
 				foreach (var target in targets)
+				{
 					if (AllShapes.Contains(source) && AllShapes.Contains(target))
 						AddArrow(source, target);
+				}
+			}
 		}
 	}
 
@@ -211,7 +221,6 @@ public class ShapeStorage
 		ReplaceAll(shapes);
 	}
 
-	private event Action<Shape, List<Shape>>? Moving;
 	public event Action? ListChanged;
 
 	public Shape? HitTest(Point point) => _items.AsEnumerable().Reverse().FirstOrDefault(x => x.HitTest(point));

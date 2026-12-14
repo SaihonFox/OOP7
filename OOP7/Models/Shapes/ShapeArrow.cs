@@ -1,6 +1,6 @@
 using Avalonia.Media;
 
-using System.Collections.Generic;
+using System;
 
 namespace OOP7.Models.Shapes;
 
@@ -9,11 +9,10 @@ public class ShapeArrow(Shape source, Shape target)
 	public Shape Source { get; } = source;
 	public Shape Target { get; } = target;
 
-	public void Follow(Shape shape, List<Shape> targets)
-	{
-		if (shape == Source)
-			targets.Add(Target);
-	}
+	public void Subscribe() => Source.Moving += Follow;
+	public void Unsubscribe() => Source.Moving -= Follow;
+
+	private void Follow(Action<Shape> move) => move(Target);
 
 	public void Draw(DrawingContext context)
 	{
