@@ -19,7 +19,7 @@ public class ShapeStorage
 	public IReadOnlyList<ShapeArrow> Arrows => _arrows;
 
 	public int Count => _items.Count;
-	private IEnumerable<Shape> AllShapes => _items.SelectMany(GetShapeAndChildren);
+	private IEnumerable<Shape> AllShapes => _items.SelectMany(GetShapeAndChildren).ToHashSet();
 
 	public IReadOnlyList<Shape> SelectedItems => [..AllShapes.Where(s => s.IsSelected)];
 	public IReadOnlyList<Shape> SelectedRoots => [.._items.Where(root => GetShapeAndChildren(root).Any(s => s.IsSelected))];
@@ -68,28 +68,25 @@ public class ShapeStorage
 		if (moving.Count == 0 || (dx == 0 && dy == 0))
 			return;
 
-		bool hasLinks = false;
+		List<Shape> targets = [];
+		bool hasArrows = false;
 
-		void AddToMovingList(Shape target)
+		for (int i = 0; i < moving.Count; i++)
 		{
-			hasLinks = true;
+			targets.Clear();
+			foreach (var shape in GetShapeAndChildren(moving[i]))
+				Moving?.Invoke(shape, targets);
 
-			foreach (var root in _items)
+			foreach (var target in targets)
 			{
-				if (!GetShapeAndChildren(root).Contains(target))
-					continue;
-
-				if (!moving.Contains(root))
+				hasArrows = true;
+				var root = _items.FirstOrDefault(item => GetShapeAndChildren(item).Contains(target));
+				if (root != null && !moving.Contains(root))
 					moving.Add(root);
-				return;
 			}
 		}
 
-		for (int i = 0; i < moving.Count; i++)
-			foreach (var shape in GetShapeAndChildren(moving[i]))
-				shape.NotifyMoving(AddToMovingList);
-
-		if (!hasLinks)
+		if (!hasArrows)
 		{
 			foreach (var shape in moving)
 				shape.Move(dx, dy, area);
@@ -126,9 +123,7 @@ public class ShapeStorage
 
 	public void AddArrow(Shape source, Shape target)
 	{
-		var shapes = AllShapes.ToHashSet();
-		if (shapes.Contains(source) && shapes.Contains(target))
-			Connect(source, target);
+		Connect(source, target);
 	}
 
 	private void Connect(Shape source, Shape target)
@@ -138,12 +133,12 @@ public class ShapeStorage
 
 		var arrow = new ShapeArrow(source, target);
 		_arrows.Add(arrow);
-		arrow.Subscribe();
+		Moving += arrow.Follow;
 	}
 
 	private void RemoveArrow(ShapeArrow arrow)
 	{
-		arrow.Unsubscribe();
+		Moving -= arrow.Follow;
 		_arrows.Remove(arrow);
 	}
 
@@ -177,12 +172,9 @@ public class ShapeStorage
 		foreach (var shape in _items)
 			shape.Save(content, ref groupNumber);
 
-		Dictionary<Shape, int> indexes = [];
-		foreach (var shape in AllShapes)
-			indexes.Add(shape, indexes.Count);
-
+		var shapes = AllShapes.ToList();
 		foreach (var arrow in _arrows)
-			content.WriteLine($"Arrow|{indexes[arrow.Source]};{indexes[arrow.Target]}");
+			content.WriteLine($"Arrow|{shapes.IndexOf(arrow.Source)};{shapes.IndexOf(arrow.Target)}");
 
 		await writer.WriteAsync(content.ToString());
 	}
@@ -224,6 +216,7 @@ public class ShapeStorage
 		ReplaceAll(shapes);
 	}
 
+	private event Action<Shape, List<Shape>>? Moving;
 	public event Action? ListChanged;
 
 	public Shape? HitTest(Point point) => _items.AsEnumerable().Reverse().FirstOrDefault(x => x.HitTest(point));
